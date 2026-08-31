@@ -920,86 +920,14 @@ gsap.to('.blob-1', { y:-100, ease:'none', scrollTrigger:{ scrub:1.5 } });
 gsap.to('.blob-2', { y: 100, ease:'none', scrollTrigger:{ scrub:2 } });
 gsap.to('.blob-3', { y:-60,  ease:'none', scrollTrigger:{ scrub:1 } });
 
-/* ══ FONCTIONNEL ══ */
-const WHATSAPP_NUMBER = '2250172979622';
-
-const allSuggestions = [
-  {e:'🔧',t:"Fuite d'eau urgente"},{e:'🔧',t:"Installation de robinet"},
-  {e:'🔧',t:"Débouchage de canalisation"},{e:'🔧',t:"Remplacement chauffe-eau"},
-  {e:'⚡',t:"Panne électrique"},{e:'⚡',t:"Installation de prise électrique"},
-  {e:'⚡',t:"Tableau électrique à vérifier"},{e:'⚡',t:"Câblage de maison"},
-  {e:'🧱',t:"Construction de mur"},{e:'🧱',t:"Réparation de fissure"},
-  {e:'🧱',t:"Dallage de terrasse"},{e:'🧱',t:"Enduit de façade"},
-  {e:'💻',t:"Réparation ordinateur"},{e:'💻',t:"Installation réseau Wi-Fi"},
-  {e:'💻',t:"Récupération de données"},{e:'💻',t:"Dépannage téléphone"},
-  {e:'🧹',t:"Nettoyage de bureau"},{e:'🧹',t:"Nettoyage après travaux"},
-  {e:'🧹',t:"Entretien de jardin"},{e:'🧹',t:"Grand ménage d'appartement"},
-  {e:'🚚',t:"Livraison de colis"},{e:'🚚',t:"Transport de déménagement"},
-  {e:'🚚',t:"Courses urgentes"},{e:'🚚',t:"Transport de marchandises"},
-  {e:'🍳',t:"Cuisine à domicile"},{e:'🎨',t:"Peinture intérieure"},
-  {e:'🌿',t:"Jardinage et espaces verts"},{e:'🏠',t:"Rénovation complète"},
-  {e:'🏠',t:"Installation de carrelage"},{e:'🔐',t:"Serrurerie urgente"},
-];
-
-let photos = [], pendingWaUrl = '';
-
-function onSearchInput(val) {
-  document.getElementById('clearBtn').classList.toggle('show', val.length > 0);
-  const box = document.getElementById('suggestions');
-  if(val.length < 2){ box.classList.remove('open'); return; }
-  const q = val.toLowerCase();
-  const hits = allSuggestions.filter(s => s.t.toLowerCase().includes(q)).slice(0,6);
-  if(!hits.length){ box.classList.remove('open'); return; }
-  box.innerHTML = hits.map(s =>
-    `<div class="suggestion-item" onmousedown="pickSuggestion('${s.t.replace(/'/g,"\\'")}')">
-      <span class="s-icon">${s.e}</span>${s.t}</div>`).join('');
-  box.classList.add('open');
-}
-function pickSuggestion(t){
-  document.getElementById('searchInput').value = t;
-  document.getElementById('clearBtn').classList.add('show');
-  hideSuggestions();
-}
-function hideSuggestions(){ setTimeout(()=>document.getElementById('suggestions').classList.remove('open'),150); }
-function clearSearch(){
-  document.getElementById('searchInput').value='';
-  document.getElementById('clearBtn').classList.remove('show');
-  document.getElementById('suggestions').classList.remove('open');
-  document.getElementById('searchInput').focus();
-}
-function setCategory(el,e,cat){
-  addRipple(el,e);
-  document.getElementById('searchInput').value=cat+' — ';
-  document.getElementById('clearBtn').classList.add('show');
-  document.getElementById('searchInput').focus();
-}
-function addRipple(el,e){
-  const r=document.createElement('span'); r.className='ripple-effect';
-  const rect=el.getBoundingClientRect();
-  r.style.left=(e.clientX-rect.left-5)+'px'; r.style.top=(e.clientY-rect.top-5)+'px';
-  el.appendChild(r); r.addEventListener('animationend',()=>r.remove());
-}
-
-const ua=document.getElementById('uploadArea');
-ua.addEventListener('dragover',e=>{e.preventDefault();ua.classList.add('drag-over');});
-ua.addEventListener('dragleave',()=>ua.classList.remove('drag-over'));
-ua.addEventListener('drop',e=>{e.preventDefault();ua.classList.remove('drag-over');handleFiles(e.dataTransfer.files);});
-
-function handleFiles(fl){
-  for(const f of fl){
-    if(photos.length>=3){alert('Maximum 3 photos.');break;}
-    if(!['image/jpeg','image/png','image/webp'].includes(f.type))continue;
-    if(f.size>5*1024*1024){alert(`${f.name} dépasse 5 Mo.`);continue;}
-    const r=new FileReader();
-    r.onload=e=>{photos.push({name:f.name,src:e.target.result});renderPhotos();};
-    r.readAsDataURL(f);
-  }
-}
-function renderPhotos(){
-  document.getElementById('photosRow').innerHTML=photos.map((p,i)=>
-    `<div class="photo-thumb"><img src="${p.src}"><button class="photo-remove" onclick="removePhoto(${i})">✕</button></div>`).join('');
-}
-function removePhoto(i){photos.splice(i,1);renderPhotos();}
+</script>
+<script src="services/whatsapp.js"></script>
+<script src="components/search.js"></script>
+<script src="components/upload.js"></script>
+<script src="components/modal.js"></script>
+<script src="components/testimonials.js"></script>
+<script>
+let pendingWaUrl = '';
 
 function sendRequest(){
   const desc=document.getElementById('searchInput').value.trim();
@@ -1014,45 +942,22 @@ function sendRequest(){
   btn.classList.add('loading');
   setTimeout(()=>{
     btn.classList.remove('loading');
-    const pn=photos.length?photos.map(p=>p.name).join(', '):'Aucune photo jointe';
-    const msg=`🛠️ *Nouvelle demande de service*\n\n📋 *Description :* ${desc}\n📸 *Photos :* ${pn}\n📍 *Via :* Cherche Trouve! Web\n—————————————\n_cherchetrouve.ci_`;
-    pendingWaUrl=`https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(msg)}`;
-    document.getElementById('modalSummary').innerHTML=
-      `<strong>Description :</strong> ${esc(desc)}<br><strong>Photos :</strong> ${photos.length?photos.map(p=>p.name).join(', '):'Aucune'}`;
+    pendingWaUrl = generateWhatsAppUrl(desc, photos);
+    const photoText = photos.length ? photos.map(p => p.name).join(', ') : 'Aucune';
+    document.getElementById('modalSummary').innerHTML =
+      `<strong>Description :</strong> ${esc(desc)}<br><strong>Photos :</strong> ${photoText}`;
     openModal();
   },900);
 }
-function openModal(){
-  document.getElementById('modalOverlay').classList.add('open');
-  document.getElementById('btnConfirm').onclick=()=>{closeModal();window.open(pendingWaUrl,'_blank');};
-}
-function closeModal(){document.getElementById('modalOverlay').classList.remove('open');}
-document.getElementById('modalOverlay').addEventListener('click',function(e){if(e.target===this)closeModal();});
-document.getElementById('searchInput').addEventListener('keydown',e=>{if(e.key==='Enter')sendRequest();});
-function esc(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
 
-/* Carrousel témoignages */
-let currentSlide=0, totalSlides=3, autoTimer;
-function goSlide(n){
-  currentSlide=((n%totalSlides)+totalSlides)%totalSlides;
-  const track=document.getElementById('testiTrack');
-  gsap.to(track,{x:`calc(-${currentSlide*100}% - ${currentSlide*14}px)`,duration:.6,ease:'power3.inOut'});
-  document.querySelectorAll('.dot').forEach((d,i)=>d.classList.toggle('active',i===currentSlide));
-  resetAuto();
-}
-function nextSlide(){goSlide(currentSlide+1);}
-function resetAuto(){clearInterval(autoTimer);autoTimer=setInterval(nextSlide,4200);}
-
-document.addEventListener('DOMContentLoaded',()=>{
-  resetAuto();
-  const track=document.getElementById('testiTrack');
-  let startX=0;
-  track.addEventListener('touchstart',e=>{startX=e.touches[0].clientX;},{passive:true});
-  track.addEventListener('touchend',e=>{
-    const diff=startX-e.changedTouches[0].clientX;
-    if(Math.abs(diff)>40)diff>0?nextSlide():goSlide(currentSlide-1);
-  },{passive:true});
+document.addEventListener('DOMContentLoaded', () => {
+  const searchInput = document.getElementById('searchInput');
+  if (searchInput) {
+    searchInput.addEventListener('keydown', e => { if (e.key === 'Enter') sendRequest(); });
+  }
 });
+
+function esc(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
 </script>
 </body>
 </html>
